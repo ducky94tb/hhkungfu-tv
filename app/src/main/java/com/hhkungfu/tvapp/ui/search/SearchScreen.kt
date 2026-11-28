@@ -1,0 +1,135 @@
+package com.hhkungfu.tvapp.ui.search
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.tv.material3.Text
+import com.hhkungfu.tvapp.AppGraph
+import com.hhkungfu.tvapp.data.HhkRepository
+import com.hhkungfu.tvapp.ui.Pager
+import com.hhkungfu.tvapp.ui.components.ErrorBox
+import com.hhkungfu.tvapp.ui.components.MovieCardView
+import com.hhkungfu.tvapp.ui.theme.Accent
+import com.hhkungfu.tvapp.ui.theme.Background
+import com.hhkungfu.tvapp.ui.theme.SurfaceColor
+import com.hhkungfu.tvapp.ui.theme.TextDim
+
+class SearchViewModel(private val repo: HhkRepository) : ViewModel() {
+    var query by mutableStateOf(""); private set
+    var pager by mutableStateOf<Pager?>(null); private set
+
+    fun search(q: String) {
+        val trimmed = q.trim()
+        if (trimmed.isEmpty() || (trimmed == query && pager?.error == null)) return
+        query = trimmed
+        pager = Pager(viewModelScope) { page -> repo.search(trimmed, page) }.also { it.loadMore() }
+    }
+}
+
+private const val Columns = 6
+
+@Composable
+fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
+    val vm: SearchViewModel = viewModel { SearchViewModel(AppGraph.repository) }
+    var text by rememberSaveable { mutableStateOf(vm.query) }
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var fieldFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { if (vm.pager == null) runCatching { fieldFocus.requestFocus() } }
+
+    Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 48.dp, vertical = 24.dp)) {
+        Text("Tìm kiếm phim", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(bottom = 16.dp))
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+            cursorBrush = SolidColor(Accent),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = {
+                keyboard?.hide()
+                vm.search(text)
+            }),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(fieldFocus)
+                .onFocusChanged {
+                    fieldFocused = it.isFocused
+                    if (it.isFocused) keyboard?.show()
+                },
+            decorationBox = { inner ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(SurfaceColor, RoundedCornerShape(8.dp))
+                        .border(BorderStroke(2.dp, if (fieldFocused) Accent else Color.Transparent), RoundedCornerShape(8.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    if (text.isEmpty()) Text("Nhập tên phim rồi bấm Tìm trên bàn phím…", color = TextDim, fontSize = 20.sp)
+                    inner()
+                }
+            },
+        )
+
+        val pager = vm.pager
+        Box(Modifier.padding(top = 20.dp)) {
+            when {
+                pager == null -> {}
+                pager.items.isEmpty() && pager.error != null -> ErrorBox(pager.error!!, onRetry = pager::loadMore)
+                pager.items.isEmpty() && pager.loaded -> Text("Không tìm thấy phim cho “${vm.query}”", color = TextDim)
+                pager.items.isEmpty() -> Text("Đang tìm…", color = TextDim)
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(Columns),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    items(count = pager.items.size, key = { pager.items[it].slug }) { i ->
+                        val movie = pager.items[i]
+                        MovieCardView(
+                            movie = movie,
+                            width = 150.dp,
+                            onClick = { onOpenMovie(movie.slug) },
+                            onFocused = { if (i >= pager.items.size - Columns) pager.loadMore() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
