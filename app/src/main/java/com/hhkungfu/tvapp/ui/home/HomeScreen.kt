@@ -44,7 +44,12 @@ import com.hhkungfu.tvapp.ui.theme.TextDim
 private val SidePadding = 48.dp
 
 @Composable
-fun HomeScreen(onOpenMovie: (slug: String) -> Unit, onOpenSearch: () -> Unit) {
+fun HomeScreen(
+    onOpenMovie: (slug: String) -> Unit,
+    onOpenSearch: () -> Unit,
+    versionName: String,
+    onCheckUpdate: () -> Unit,
+) {
     val vm: HomeViewModel = viewModel { HomeViewModel(AppGraph.repository, AppGraph.history) }
     LaunchedEffect(Unit) { vm.refreshHistory() }
     val listState = rememberLazyListState()
@@ -57,6 +62,8 @@ fun HomeScreen(onOpenMovie: (slug: String) -> Unit, onOpenSearch: () -> Unit) {
             Text("HHKungfu", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(" TV", color = TextDim, fontSize = 28.sp)
             Spacer(Modifier.weight(1f))
+            Text("v$versionName", color = TextDim, fontSize = 14.sp, modifier = Modifier.padding(end = 16.dp))
+            Button(onClick = onCheckUpdate, modifier = Modifier.padding(end = 12.dp)) { Text("⟳  Cập nhật") }
             Button(onClick = onOpenSearch) { Text("🔍  Tìm kiếm") }
         }
         LazyColumn(

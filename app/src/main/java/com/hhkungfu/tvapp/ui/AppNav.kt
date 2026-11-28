@@ -21,13 +21,19 @@ object Routes {
 }
 
 @Composable
-fun AppNav(playerScreen: @Composable (slug: String, postId: Int, sv: Int, ep: String, onExit: () -> Unit) -> Unit) {
+fun AppNav(
+    versionName: String,
+    onCheckUpdate: () -> Unit,
+    playerScreen: @Composable (slug: String, postId: Int, sv: Int, ep: String, onExit: () -> Unit) -> Unit,
+) {
     val nav = rememberNavController()
     NavHost(navController = nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
                 onOpenMovie = { nav.navigate(Routes.detail(it)) },
                 onOpenSearch = { nav.navigate(Routes.SEARCH) },
+                versionName = versionName,
+                onCheckUpdate = onCheckUpdate,
             )
         }
         composable(Routes.SEARCH) {
