@@ -60,10 +60,14 @@ class SearchViewModel(private val repo: HhkRepository) : ViewModel() {
     var query by mutableStateOf(""); private set
     var pager by mutableStateOf<Pager?>(null); private set
 
+    /** Slug of the result that last had focus, to put focus back there after returning from Detail. */
+    var lastFocusedSlug: String? = null
+
     fun search(q: String) {
         val trimmed = q.trim()
         if (trimmed.isEmpty() || (trimmed == query && pager?.error == null)) return
         query = trimmed
+        lastFocusedSlug = null
         pager = Pager(viewModelScope) { page -> repo.search(trimmed, page) }.also { it.loadMore() }
     }
 }
@@ -148,16 +152,23 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
                 ) {
                     items(count = pager.items.size, key = { pager.items[it].slug }) { i ->
                         val movie = pager.items[i]
+                        val restore = remember { FocusRequester() }
+                        var restored by remember { mutableStateOf(false) }
                         MovieCardView(
                             movie = movie,
                             width = 150.dp,
                             onClick = { onOpenMovie(movie.slug) },
-                            modifier = if (i == 0) Modifier.focusRequester(firstResult) else Modifier,
+                            modifier = (if (i == 0) Modifier.focusRequester(firstResult) else Modifier).focusRequester(restore),
                             onFocused = {
+                                restored = true
+                                vm.lastFocusedSlug = movie.slug
                                 if (i == 0) firstResultFocused = true
                                 if (i >= pager.items.size - Columns) pager.loadMore()
                             },
                         )
+                        if (focusResultsFor == null && movie.slug == vm.lastFocusedSlug) {
+                            LaunchedEffect(Unit) { restore.requestFocusWhenReady({ restored }) }
+                        }
                     }
                 }
             }

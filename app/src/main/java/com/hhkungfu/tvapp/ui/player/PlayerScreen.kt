@@ -1,6 +1,5 @@
 package com.hhkungfu.tvapp.ui.player
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -89,20 +88,13 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) activity++
                 if (showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key.nativeKeyCode) {
-                    AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER,
-                    AndroidKeyEvent.KEYCODE_NUMPAD_ENTER, AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-                    AndroidKeyEvent.KEYCODE_MEDIA_PLAY, AndroidKeyEvent.KEYCODE_MEDIA_PAUSE -> {
-                        controller.togglePlayback(); true
-                    }
-                    AndroidKeyEvent.KEYCODE_DPAD_LEFT, AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
-                    AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN,
-                    AndroidKeyEvent.KEYCODE_MENU -> {
-                        overlay = true; true
-                    }
-                    AndroidKeyEvent.KEYCODE_MEDIA_NEXT -> { vm.next()?.let(vm::goTo); true }
-                    AndroidKeyEvent.KEYCODE_MEDIA_PREVIOUS -> { vm.prev()?.let(vm::goTo); true }
-                    else -> false
+                when (playerKeyAction(e.key.nativeKeyCode, e.nativeKeyEvent.repeatCount)) {
+                    PlayerKeyAction.TOGGLE_PLAYBACK -> { controller.togglePlayback(); true }
+                    PlayerKeyAction.SHOW_CONTROLS -> { overlay = true; true }
+                    PlayerKeyAction.NEXT_EPISODE -> { vm.next()?.let(vm::goTo); true }
+                    PlayerKeyAction.PREVIOUS_EPISODE -> { vm.prev()?.let(vm::goTo); true }
+                    PlayerKeyAction.CONSUME -> true
+                    PlayerKeyAction.NONE -> false
                 }
             },
     ) {
@@ -123,6 +115,7 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
 private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: Modifier) {
     val prev = vm.prev()
     val next = vm.next()
+    val focus = controlsInitialFocus(hasNext = next != null, hasError = vm.message != null)
     Column(
         modifier
             .fillMaxWidth()
@@ -136,14 +129,18 @@ private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: 
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
         )
-        vm.message?.let { Text(it, color = Accent, fontSize = 16.sp) }
+        vm.message?.let { msg ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(msg, color = Accent, fontSize = 16.sp)
+                Button(onClick = vm::retry) { Text("Thử lại") }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // Focus lands on "Tập sau" when there is one, otherwise on the current server button.
             Button(onClick = { prev?.let(vm::goTo) }, enabled = prev != null) { Text("⏮  Tập trước") }
             Button(
                 onClick = { next?.let(vm::goTo) },
                 enabled = next != null,
-                modifier = if (next != null) Modifier.focusRequester(firstFocus) else Modifier,
+                modifier = if (focus == ControlsFocus.NEXT_EPISODE) Modifier.focusRequester(firstFocus) else Modifier,
             ) { Text("Tập sau  ⏭") }
             Spacer(Modifier.width(24.dp))
             Text("Server:", color = TextDim)
@@ -151,7 +148,7 @@ private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: 
                 val current = t == vm.type
                 Button(
                     onClick = { vm.selectType(t) },
-                    modifier = if (next == null && current) Modifier.focusRequester(firstFocus) else Modifier,
+                    modifier = if (focus == ControlsFocus.CURRENT_SERVER && current) Modifier.focusRequester(firstFocus) else Modifier,
                     colors = if (current) ButtonDefaults.colors(containerColor = Accent, contentColor = Color.White)
                     else ButtonDefaults.colors(),
                 ) { Text(t.label) }
