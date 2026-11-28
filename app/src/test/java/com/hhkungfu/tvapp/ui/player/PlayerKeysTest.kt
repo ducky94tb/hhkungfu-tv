@@ -14,10 +14,31 @@ class PlayerKeysTest {
     @Test fun mediaPlayPauseToggles() =
         assertEquals(PlayerKeyAction.TOGGLE_PLAYBACK, playerKeyAction(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0))
 
-    @Test fun arrowsShowControls() {
-        for (k in listOf(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)) {
+    @Test fun upDownAndMenuShowControls() {
+        for (k in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_MENU)) {
             assertEquals(PlayerKeyAction.SHOW_CONTROLS, playerKeyAction(k, 0))
         }
+    }
+
+    @Test fun leftRightSeek() {
+        assertEquals(PlayerKeyAction.SEEK_BACK, playerKeyAction(KeyEvent.KEYCODE_DPAD_LEFT, 0))
+        assertEquals(PlayerKeyAction.SEEK_FORWARD, playerKeyAction(KeyEvent.KEYCODE_DPAD_RIGHT, 0))
+    }
+
+    // Android repeats a held key ~20x/s; seeking on every 3rd repeat keeps a held key at ~70 s per second.
+    @Test fun holdingLeftRightKeepsSeekingAtAThrottledRate() {
+        assertEquals(PlayerKeyAction.SEEK_BACK, playerKeyAction(KeyEvent.KEYCODE_DPAD_LEFT, 3))
+        assertEquals(PlayerKeyAction.SEEK_FORWARD, playerKeyAction(KeyEvent.KEYCODE_DPAD_RIGHT, 6))
+        assertEquals(PlayerKeyAction.CONSUME, playerKeyAction(KeyEvent.KEYCODE_DPAD_RIGHT, 1))
+        assertEquals(PlayerKeyAction.CONSUME, playerKeyAction(KeyEvent.KEYCODE_DPAD_LEFT, 2))
+    }
+
+    @Test fun oneSeekIsTenSecondsOfFiveSecondPlayerSteps() =
+        assertEquals(2, SEEK_KEY_PRESSES)
+
+    @Test fun mediaRewindAndFastForwardSeek() {
+        assertEquals(PlayerKeyAction.SEEK_BACK, playerKeyAction(KeyEvent.KEYCODE_MEDIA_REWIND, 0))
+        assertEquals(PlayerKeyAction.SEEK_FORWARD, playerKeyAction(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, 0))
     }
 
     @Test fun mediaNextAndPrevious() {

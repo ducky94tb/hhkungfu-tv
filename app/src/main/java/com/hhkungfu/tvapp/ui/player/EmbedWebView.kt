@@ -41,6 +41,19 @@ class EmbedController {
         }
     }
 
+    /**
+     * Left/Right on the remote: JW Player seeks with the arrow keys once it has focus. If the video was
+     * never tapped yet, tap first (that starts it and gives the player focus) and seek from the next press.
+     */
+    fun seek(forward: Boolean) {
+        if (!started) {
+            tapCenter()
+            started = true
+            return
+        }
+        repeat(SEEK_KEY_PRESSES) { sendKey(if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT) }
+    }
+
     private fun sendKey(code: Int) {
         val v = webView ?: return
         val t = SystemClock.uptimeMillis()

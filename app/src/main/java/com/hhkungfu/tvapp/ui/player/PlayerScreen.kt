@@ -90,6 +90,8 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
                 if (showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (playerKeyAction(e.key.nativeKeyCode, e.nativeKeyEvent.repeatCount)) {
                     PlayerKeyAction.TOGGLE_PLAYBACK -> { controller.togglePlayback(); true }
+                    PlayerKeyAction.SEEK_BACK -> { controller.seek(forward = false); true }
+                    PlayerKeyAction.SEEK_FORWARD -> { controller.seek(forward = true); true }
                     PlayerKeyAction.SHOW_CONTROLS -> { overlay = true; true }
                     PlayerKeyAction.NEXT_EPISODE -> { vm.next()?.let(vm::goTo); true }
                     PlayerKeyAction.PREVIOUS_EPISODE -> { vm.prev()?.let(vm::goTo); true }

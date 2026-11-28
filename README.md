@@ -11,7 +11,15 @@
 - Trang chủ theo hàng: Đang xem, Mới cập nhật, Hoàn thành, Top xem nhiều, các thể loại (tự tải thêm khi cuộn).
 - Tìm kiếm bằng bàn phím TV, có dấu hoặc không dấu.
 - Trang phim: thông tin, "Xem tiếp Tập X", chọn Vietsub / Thuyết Minh, lưới tập.
-- Trình phát toàn màn hình: **OK** phát/tạm dừng, **mũi tên** mở Tập trước / Tập sau / đổi server, **Back** thoát.
+- Trình phát toàn màn hình, điều khiển bằng remote:
+
+  | Phím | Tác dụng |
+  |---|---|
+  | **OK** | Phát / tạm dừng |
+  | **← / →** (hoặc ⏪ / ⏩) | Tua lùi / tới 10 giây — giữ phím để tua liên tục |
+  | **↑ / ↓** (hoặc Menu) | Mở thanh Tập trước / Tập sau / đổi server |
+  | **⏮ / ⏭** | Tập trước / tập sau |
+  | **Back** | Đóng thanh điều khiển, rồi thoát trình phát |
 - **Tự cập nhật** từ GitHub Releases: khi có bản mới, app hỏi và tự tải, mở trình cài đặt.
 
 Yêu cầu: Android TV / TV box chạy Android 6.0 trở lên.
