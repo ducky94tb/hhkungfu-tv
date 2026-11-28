@@ -24,11 +24,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +50,7 @@ import com.hhkungfu.tvapp.data.HhkRepository
 import com.hhkungfu.tvapp.ui.Pager
 import com.hhkungfu.tvapp.ui.components.ErrorBox
 import com.hhkungfu.tvapp.ui.components.MovieCardView
+import com.hhkungfu.tvapp.ui.components.requestFocusWhenReady
 import com.hhkungfu.tvapp.ui.theme.Accent
 import com.hhkungfu.tvapp.ui.theme.Background
 import com.hhkungfu.tvapp.ui.theme.SurfaceColor
@@ -69,6 +77,10 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
     val fieldFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     var fieldFocused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val firstResult = remember { FocusRequester() }
+    var firstResultFocused by remember { mutableStateOf(false) }
+    var focusResultsFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) { if (vm.pager == null) runCatching { fieldFocus.requestFocus() } }
 
@@ -84,10 +96,18 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
             keyboardActions = KeyboardActions(onSearch = {
                 keyboard?.hide()
                 vm.search(text)
+                focusResultsFor = vm.query
             }),
             modifier = Modifier
                 .fillMaxWidth()
                 .focusRequester(fieldFocus)
+                .onPreviewKeyEvent { e ->
+                    // A text field keeps D-pad keys for its cursor; Down must still reach the results.
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) {
+                        keyboard?.hide()
+                        focusManager.moveFocus(FocusDirection.Down)
+                    } else false
+                }
                 .onFocusChanged {
                     fieldFocused = it.isFocused
                     if (it.isFocused) keyboard?.show()
@@ -107,6 +127,13 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
         )
 
         val pager = vm.pager
+        LaunchedEffect(focusResultsFor, pager?.items?.isNotEmpty()) {
+            if (focusResultsFor != null && focusResultsFor == vm.query && pager?.items?.isNotEmpty() == true) {
+                firstResultFocused = false
+                firstResult.requestFocusWhenReady({ firstResultFocused })
+                focusResultsFor = null
+            }
+        }
         Box(Modifier.padding(top = 20.dp)) {
             when {
                 pager == null -> {}
@@ -125,7 +152,11 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
                             movie = movie,
                             width = 150.dp,
                             onClick = { onOpenMovie(movie.slug) },
-                            onFocused = { if (i >= pager.items.size - Columns) pager.loadMore() },
+                            modifier = if (i == 0) Modifier.focusRequester(firstResult) else Modifier,
+                            onFocused = {
+                                if (i == 0) firstResultFocused = true
+                                if (i >= pager.items.size - Columns) pager.loadMore()
+                            },
                         )
                     }
                 }

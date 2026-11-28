@@ -15,15 +15,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +40,7 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.FilterChip
+import androidx.tv.material3.FilterChipDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
@@ -42,6 +48,7 @@ import coil3.compose.AsyncImage
 import com.hhkungfu.tvapp.AppGraph
 import com.hhkungfu.tvapp.data.MovieDetail
 import com.hhkungfu.tvapp.ui.components.ErrorBox
+import com.hhkungfu.tvapp.ui.components.requestFocusWhenReady
 import com.hhkungfu.tvapp.ui.theme.Accent
 import com.hhkungfu.tvapp.ui.theme.Background
 import com.hhkungfu.tvapp.ui.theme.SurfaceColor
@@ -71,6 +78,8 @@ fun DetailScreen(slug: String, onPlay: (slug: String, postId: Int, sv: Int, ep: 
 @Composable
 private fun DetailContent(d: MovieDetail, vm: DetailViewModel, onPlay: (String, Int, Int, String) -> Unit) {
     val primaryFocus = remember { FocusRequester() }
+    var primaryFocused by remember { mutableStateOf(false) }
+    val gridState = rememberLazyGridState()
     val target = vm.playTarget()
     val episodes = vm.episodes()
     val track = d.tracks.getOrNull(vm.trackIndex)
@@ -78,6 +87,7 @@ private fun DetailContent(d: MovieDetail, vm: DetailViewModel, onPlay: (String, 
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(EpisodeColumns),
+        state = gridState,
         contentPadding = PaddingValues(horizontal = 48.dp, vertical = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -118,12 +128,31 @@ private fun DetailContent(d: MovieDetail, vm: DetailViewModel, onPlay: (String, 
                         if (target != null) {
                             Button(
                                 onClick = { onPlay(d.slug, d.postId, target.sv, target.ep) },
-                                modifier = Modifier.focusRequester(primaryFocus),
+                                modifier = Modifier
+                                    .focusRequester(primaryFocus)
+                                    .onFocusChanged { primaryFocused = it.isFocused },
                             ) { Text(target.label) }
                         }
                         if (d.tracks.size > 1) {
                             d.tracks.forEachIndexed { i, t ->
-                                FilterChip(selected = i == vm.trackIndex, onClick = { vm.trackIndex = i }) { Text(t.name) }
+                                FilterChip(
+                                    selected = i == vm.trackIndex,
+                                    onClick = { vm.trackIndex = i },
+                                    colors = FilterChipDefaults.colors(
+                                        containerColor = SurfaceColor,
+                                        contentColor = TextDim,
+                                        selectedContainerColor = Accent,
+                                        selectedContentColor = Color.White,
+                                        focusedContainerColor = Color.White,
+                                        focusedContentColor = Color.Black,
+                                        focusedSelectedContainerColor = Color.White,
+                                        focusedSelectedContentColor = Accent,
+                                    ),
+                                    border = FilterChipDefaults.border(
+                                        border = Border(BorderStroke(1.dp, TextDim.copy(alpha = 0.5f)), shape = RoundedCornerShape(50)),
+                                        selectedBorder = Border(BorderStroke(1.dp, Accent), shape = RoundedCornerShape(50)),
+                                    ),
+                                ) { Text(t.name) }
                             }
                         }
                     }
@@ -162,5 +191,10 @@ private fun DetailContent(d: MovieDetail, vm: DetailViewModel, onPlay: (String, 
             }
         }
     }
-    LaunchedEffect(target != null) { if (target != null) runCatching { primaryFocus.requestFocus() } }
+    LaunchedEffect(target != null) {
+        if (target != null) {
+            primaryFocus.requestFocusWhenReady({ primaryFocused })
+            gridState.scrollToItem(0) // bringing the button into view may scroll the title off screen
+        }
+    }
 }

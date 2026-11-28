@@ -22,6 +22,10 @@ class HomeViewModel(repo: HhkRepository, private val history: HistoryStore) : Vi
     /** Key ("row/slug") of the card that last had focus, to restore focus when coming back. */
     var lastFocusKey: String? = null
 
+    // Load history before the first frame: inserting the row later, above an already visible row,
+    // makes the list keep the visible row anchored and the history row ends up scrolled off screen.
+    init { refreshHistory() }
+
     fun refreshHistory() {
         continueWatching = history.all().map {
             MovieCard(it.slug, it.title, null, it.poster, badge = it.epLabel, status = null)

@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -22,18 +25,49 @@ import com.hhkungfu.tvapp.data.Urls
 class EmbedController {
     internal var webView: WebView? = null
 
-    /** Simulates a tap in the middle of the player (play/pause in the embed player). */
+    /** Whether the current embed has been tapped once (started, and the player inside has focus). */
+    internal var started = false
+
+    /**
+     * OK on the remote. The first press taps the player to start it; JW Player on a touch device
+     * only shows its controls on later taps, so afterwards Space (its play/pause shortcut) is sent.
+     */
+    fun togglePlayback() {
+        if (!started) {
+            tapCenter()
+            started = true
+        } else {
+            sendKey(KeyEvent.KEYCODE_SPACE)
+        }
+    }
+
+    private fun sendKey(code: Int) {
+        val v = webView ?: return
+        val t = SystemClock.uptimeMillis()
+        v.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0))
+        v.dispatchKeyEvent(KeyEvent(t, t + 50, KeyEvent.ACTION_UP, code, 0))
+    }
+
+    /** Simulates a finger tap in the middle of the player (play/pause in the embed player). */
     fun tapCenter() {
         val v = webView ?: return
         val x = v.width / 2f
         val y = v.height / 2f
         val t = SystemClock.uptimeMillis()
-        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
-        val up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0)
+        // Chromium ignores touch events without a touchscreen source / finger tool type.
+        val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+        fun event(action: Int, time: Long): MotionEvent {
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f })
+            return MotionEvent.obtain(t, time, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        }
+        val down = event(MotionEvent.ACTION_DOWN, t)
         v.dispatchTouchEvent(down)
-        v.dispatchTouchEvent(up)
         down.recycle()
-        up.recycle()
+        v.postDelayed({
+            val up = event(MotionEvent.ACTION_UP, SystemClock.uptimeMillis())
+            v.dispatchTouchEvent(up)
+            up.recycle()
+        }, 60)
     }
 }
 
@@ -45,7 +79,7 @@ class EmbedController {
 internal fun embedHtml(embedUrl: String): String {
     val src = embedUrl.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
     return """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100vw;height:100vh;display:block}</style>
+<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}iframe{position:fixed;top:0;left:0;border:0;width:100%;height:100%;display:block}</style>
 </head><body><iframe src="$src" referrerpolicy="unsafe-url" allow="autoplay; fullscreen; encrypted-media" allowfullscreen scrolling="no"></iframe></body></html>"""
 }
 
@@ -57,6 +91,8 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
         modifier = modifier,
         factory = { ctx ->
             WebView(ctx).apply {
+                // AndroidView defaults to WRAP_CONTENT, which gives the page a 0px-high viewport.
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundColor(Color.BLACK)
                 isFocusable = false
                 isFocusableInTouchMode = false
@@ -83,6 +119,7 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
             val wanted = embedUrl
             if (view.tag != wanted) {
                 view.tag = wanted
+                controller.started = false
                 if (wanted == null) view.loadUrl("about:blank")
                 else view.loadDataWithBaseURL(Urls.BASE + "/", embedHtml(wanted), "text/html", "utf-8", null)
             }

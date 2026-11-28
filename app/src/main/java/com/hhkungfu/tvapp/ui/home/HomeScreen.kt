@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -33,6 +36,7 @@ import com.hhkungfu.tvapp.data.MovieCard
 import com.hhkungfu.tvapp.ui.Pager
 import com.hhkungfu.tvapp.ui.components.ErrorBox
 import com.hhkungfu.tvapp.ui.components.MovieCardView
+import com.hhkungfu.tvapp.ui.components.requestFocusWhenReady
 import com.hhkungfu.tvapp.ui.theme.Accent
 import com.hhkungfu.tvapp.ui.theme.Background
 import com.hhkungfu.tvapp.ui.theme.TextDim
@@ -113,17 +117,19 @@ private fun CardRow(
             itemsIndexedWithKey(items) { index, movie ->
                 val key = "$rowKey/${movie.slug}"
                 val requester = remember { FocusRequester() }
+                var hasFocus by remember { mutableStateOf(false) }
                 val restore = vm.lastFocusKey == key || (vm.lastFocusKey == null && index == 0 && isFirstRow(vm, rowKey))
                 MovieCardView(
                     movie = movie,
                     onClick = { onOpenMovie(movie.slug) },
                     modifier = Modifier.focusRequester(requester),
                     onFocused = {
+                        hasFocus = true
                         vm.lastFocusKey = key
                         if (index >= items.size - 4) onNearEnd()
                     },
                 )
-                if (restore) LaunchedEffect(Unit) { runCatching { requester.requestFocus() } }
+                if (restore) LaunchedEffect(Unit) { requester.requestFocusWhenReady({ hasFocus }) }
             }
         }
     }
