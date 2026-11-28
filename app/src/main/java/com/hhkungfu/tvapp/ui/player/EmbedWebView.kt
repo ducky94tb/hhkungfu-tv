@@ -1,0 +1,107 @@
+package com.hhkungfu.tvapp.ui.player
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.hhkungfu.tvapp.data.Urls
+
+/** Holder so the screen can send a tap into the WebView without the WebView owning focus. */
+class EmbedController {
+    internal var webView: WebView? = null
+
+    /** Simulates a tap in the middle of the player (play/pause in the embed player). */
+    fun tapCenter() {
+        val v = webView ?: return
+        val x = v.width / 2f
+        val y = v.height / 2f
+        val t = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(t, t + 60, MotionEvent.ACTION_UP, x, y, 0)
+        v.dispatchTouchEvent(down)
+        v.dispatchTouchEvent(up)
+        down.recycle()
+        up.recycle()
+    }
+}
+
+/**
+ * Wraps the embed URL in an iframe whose document lives at the site's origin, so the embed host
+ * sees hhkungfu.ee as referrer (as it does on the site). Only the embed is ever loaded; any attempt
+ * to navigate the top frame (ads, redirects) is blocked and popups are disabled.
+ */
+internal fun embedHtml(embedUrl: String): String {
+    val src = embedUrl.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;")
+    return """<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;padding:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100vw;height:100vh;display:block}</style>
+</head><body><iframe src="$src" referrerpolicy="unsafe-url" allow="autoplay; fullscreen; encrypted-media" allowfullscreen scrolling="no"></iframe></body></html>"""
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modifier = Modifier) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(Color.BLACK)
+                isFocusable = false
+                isFocusableInTouchMode = false
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
+                webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                        request.isForMainFrame
+
+                    @Deprecated("Deprecated in Java")
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = true
+                }
+                webChromeClient = object : WebChromeClient() {
+                    // Avoid the grey "play" placeholder Android draws before a <video> has frames.
+                    override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+                }
+                controller.webView = this
+            }
+        },
+        update = { view ->
+            val wanted = embedUrl
+            if (view.tag != wanted) {
+                view.tag = wanted
+                if (wanted == null) view.loadUrl("about:blank")
+                else view.loadDataWithBaseURL(Urls.BASE + "/", embedHtml(wanted), "text/html", "utf-8", null)
+            }
+        },
+        onRelease = { view ->
+            controller.webView = null
+            view.stopLoading()
+            view.destroy()
+        },
+    )
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> controller.webView?.onPause()
+                Lifecycle.Event.ON_RESUME -> controller.webView?.onResume()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+}

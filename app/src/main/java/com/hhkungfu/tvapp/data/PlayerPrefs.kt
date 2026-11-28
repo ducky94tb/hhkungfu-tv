@@ -1,0 +1,12 @@
+package com.hhkungfu.tvapp.data
+
+import android.content.Context
+
+/** Remembers the last server the user picked. */
+class PlayerPrefs(context: Context) {
+    private val prefs = context.getSharedPreferences("player", Context.MODE_PRIVATE)
+
+    var type: PlayerType
+        get() = PlayerType.fromId(prefs.getString("type", null))
+        set(value) { prefs.edit().putString("type", value.id).apply() }
+}

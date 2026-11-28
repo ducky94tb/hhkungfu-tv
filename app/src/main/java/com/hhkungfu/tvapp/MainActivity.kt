@@ -8,6 +8,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.hhkungfu.tvapp.ui.AppNav
+import com.hhkungfu.tvapp.ui.player.PlayerScreen
 import com.hhkungfu.tvapp.ui.theme.HhkTheme
 
 class MainActivity : ComponentActivity() {
@@ -22,7 +23,7 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             HhkTheme {
-                AppNav(playerScreen = { _, _, _, _, _ -> })
+                AppNav(playerScreen = { slug, postId, sv, ep, onExit -> PlayerScreen(slug, postId, sv, ep, onExit) })
             }
         }
     }
