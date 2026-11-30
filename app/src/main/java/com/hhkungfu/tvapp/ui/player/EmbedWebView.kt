@@ -28,6 +28,9 @@ class EmbedController {
     /** Whether the current embed has been tapped once (started, and the player inside has focus). */
     internal var started = false
 
+    /** The embed page finished loading; a tap before that hits an empty page and must not count. */
+    internal var pageReady = false
+
     /**
      * OK on the remote. The first press taps the player to start it; JW Player on a touch device
      * only shows its controls on later taps, so afterwards Space (its play/pause shortcut) is sent.
@@ -35,7 +38,7 @@ class EmbedController {
     fun togglePlayback() {
         if (!started) {
             tapCenter()
-            started = true
+            started = pageReady
         } else {
             sendKey(KeyEvent.KEYCODE_SPACE)
         }
@@ -48,7 +51,7 @@ class EmbedController {
     fun seek(forward: Boolean) {
         if (!started) {
             tapCenter()
-            started = true
+            started = pageReady
             return
         }
         repeat(SEEK_KEY_PRESSES) { sendKey(if (forward) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT) }
@@ -124,6 +127,10 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
                 webChromeClient = object : WebChromeClient() {
                     // Avoid the grey "play" placeholder Android draws before a <video> has frames.
                     override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+
+                    override fun onProgressChanged(view: WebView, newProgress: Int) {
+                        if (newProgress >= 100) controller.pageReady = true
+                    }
                 }
                 controller.webView = this
             }
@@ -133,6 +140,7 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
             if (view.tag != wanted) {
                 view.tag = wanted
                 controller.started = false
+                controller.pageReady = false
                 if (wanted == null) view.loadUrl("about:blank")
                 else view.loadDataWithBaseURL(Urls.BASE + "/", embedHtml(wanted), "text/html", "utf-8", null)
             }
