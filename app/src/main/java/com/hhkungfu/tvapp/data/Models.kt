@@ -8,6 +8,8 @@ data class MovieCard(
     val poster: String,
     val badge: String?,
     val status: String?,
+    /** Id of the [com.hhkungfu.tvapp.data.source.VideoSource] the show comes from. */
+    val source: String = "hhk",
 )
 
 /** One episode button: [label] is what the site shows ("Tập 168"), [ep] is the id used by the player ("tap-168"). */

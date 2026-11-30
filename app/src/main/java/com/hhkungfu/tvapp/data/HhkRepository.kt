@@ -35,15 +35,15 @@ class HhkRepository(private val client: OkHttpClient) {
         const val USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
 
-        /** Shared by the repository and the image loader: desktop UA + site Referer on every request. */
-        fun createClient(): OkHttpClient = OkHttpClient.Builder()
+        /** Desktop UA + the given site Referer on every request (each source scrapes with its own). */
+        fun createClient(referer: String = Urls.BASE + "/"): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 chain.proceed(
                     chain.request().newBuilder()
                         .header("User-Agent", USER_AGENT)
-                        .header("Referer", Urls.BASE + "/")
+                        .header("Referer", referer)
                         .header("Accept-Language", "vi-VN,vi;q=0.9")
                         .build()
                 )
