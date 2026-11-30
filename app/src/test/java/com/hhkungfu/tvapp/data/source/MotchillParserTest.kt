@@ -21,7 +21,7 @@ class MotchillParserTest {
         assertTrue(first.title.isNotBlank())
         assertTrue(first.poster, first.poster.startsWith("https://motchillko.com/wp-content/"))
         assertTrue(!first.badge.isNullOrBlank())
-        assertEquals("motchill", first.source)
+        assertEquals(MotchillSource.ID, first.source)
         assertTrue(page.hasNextPage)
     }
 

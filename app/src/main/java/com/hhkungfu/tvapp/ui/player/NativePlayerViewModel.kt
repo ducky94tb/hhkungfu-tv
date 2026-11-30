@@ -116,8 +116,12 @@ class NativePlayerViewModel(
             try {
                 val list = source.servers(slug, ep)
                 servers = list
+                // The track picked on the Detail screen (e.g. "Thuyết Minh") wins over the remembered server.
+                val trackName = detail?.tracks?.firstOrNull { it.sv == sv }?.name
                 val preferred = prefs.serverLabel(source.id)
-                serverIndex = list.indexOfFirst { it.label == preferred }.takeIf { it >= 0 } ?: 0
+                serverIndex = list.indexOfFirst { it.label == trackName }.takeIf { it >= 0 }
+                    ?: list.indexOfFirst { it.label == preferred }.takeIf { it >= 0 }
+                    ?: 0
                 val saved = history.get(source.id, slug)?.takeIf { it.ep == ep }?.positionMs ?: 0
                 startPositionMs = if (resume) resumePositionMs(saved) else 0
                 if (list.isEmpty()) message = "Tập này chưa có server phát." else savePosition(startPositionMs, 0)

@@ -10,12 +10,12 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
 
-/** motchillko.com — exposes direct HLS links, played by the native player. */
+/** motchillko.com — exposes direct HLS links, played by the native player. Unreachable since 2026-11-30 (hidden). */
 class MotchillSource(
     private val client: OkHttpClient = HhkRepository.createClient(MotchillUrls.BASE + "/"),
 ) : VideoSource {
     override val id = ID
-    override val name = "Motchill"
+    override val name = "Motchill (motchillko.com)"
     override val sections = listOf(
         SourceSection("danh-sach/phim-bo", "Phim bộ"),
         SourceSection("danh-sach/phim-le", "Phim lẻ"),
@@ -56,6 +56,6 @@ class MotchillSource(
     }
 
     companion object {
-        const val ID = "motchill"
+        const val ID = "motchillko"
     }
 }

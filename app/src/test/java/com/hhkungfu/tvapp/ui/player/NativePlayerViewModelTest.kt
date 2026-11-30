@@ -105,4 +105,17 @@ class NativePlayerViewModelTest {
         vm.selectServer(0, currentPositionMs = 0)
         assertEquals("VIP #1", prefs.label)
     }
+
+    @Test fun playsTheServerOfTheChosenTrack() {
+        val vi = StreamServer("Vietsub", StreamKind.Embed("https://x/vi"))
+        val tm = StreamServer("Thuyết Minh", StreamKind.Embed("https://x/tm"))
+        val source = object : VideoSource by FakeSource({ listOf(vi, tm) }) {
+            override suspend fun detail(slug: String) = MovieDetail(
+                0, slug, "Phim", null, "", emptyList(), null, null, "",
+                listOf(Track("Vietsub", 0, eps), Track("Thuyết Minh", 1, eps)),
+            )
+        }
+        val vm = NativePlayerViewModel(source, "s", 1, "tap-01-sv-0", MemHistory(), MemServers())
+        assertEquals("Thuyết Minh", vm.server!!.label)
+    }
 }
