@@ -41,12 +41,16 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -84,7 +88,14 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
         val http = DefaultHttpDataSource.Factory()
             .setUserAgent(HhkRepository.USER_AGENT)
             .setAllowCrossProtocolRedirects(true)
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(http)).build()
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            // Take audio focus: pause when another app starts playing, don't mix with it.
+            .setAudioAttributes(
+                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+                /* handleAudioFocus = */ true,
+            )
+            .build()
     }
     val embed = remember { EmbedController() }
     val keyCatcher = remember { FocusRequester() }
@@ -95,12 +106,14 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
+    var playWhenReady by remember { mutableStateOf(true) }
     var subtitlesOn by remember { mutableStateOf(true) }
 
     val server = vm.server
     val hls = server?.kind as? StreamKind.Hls
     val embedUrl = (server?.kind as? StreamKind.Embed)?.url
-    val paused = hls != null && !playing && !vm.loading
+    // "Paused" means the viewer paused — not buffering, which also has isPlaying == false.
+    val paused = hls != null && !playWhenReady && !vm.loading
     // Problems and pauses keep the controls open so the user always sees what to do next.
     val showOverlay = overlay || vm.message != null || paused
 
@@ -113,6 +126,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onPlayWhenReadyChanged(ready: Boolean, reason: Int) { playWhenReady = ready }
             override fun onPlayerError(error: PlaybackException) = vm.onPlaybackError()
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED) {
@@ -127,6 +141,19 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
             player.removeListener(listener)
             player.release()
         }
+    }
+
+    // Leaving the app (Home, another app, the update installer) pauses playback and saves the position.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                if (vm.server?.kind is StreamKind.Hls) vm.savePosition(player.currentPosition, player.duration.coerceAtLeast(0))
+                player.pause()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     // (Re)load the stream whenever the episode or server changes.
@@ -301,7 +328,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
                     vm.servers.forEachIndexed { i, s ->
                         val current = i == vm.serverIndex
                         Button(
-                            onClick = { vm.selectServer(i) },
+                            onClick = { vm.selectServer(i, currentPositionMs = if (hls != null) player.currentPosition else 0) },
                             colors = if (current) ButtonDefaults.colors(containerColor = Accent, contentColor = Color.White)
                             else ButtonDefaults.colors(),
                         ) { Text(s.label) }

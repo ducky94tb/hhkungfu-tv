@@ -9,9 +9,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hhkungfu.tvapp.data.Episode
 import com.hhkungfu.tvapp.data.HistoryEntry
-import com.hhkungfu.tvapp.data.HistoryStore
+import com.hhkungfu.tvapp.data.HistoryStorage
 import com.hhkungfu.tvapp.data.MovieDetail
-import com.hhkungfu.tvapp.data.PlayerPrefs
+import com.hhkungfu.tvapp.data.ServerChoice
+import com.hhkungfu.tvapp.data.source.StreamKind
 import com.hhkungfu.tvapp.data.positionToSave
 import com.hhkungfu.tvapp.data.resumePositionMs
 import com.hhkungfu.tvapp.data.source.StreamServer
@@ -26,8 +27,8 @@ class NativePlayerViewModel(
     private val slug: String,
     sv: Int,
     ep: String,
-    private val history: HistoryStore,
-    private val prefs: PlayerPrefs,
+    private val history: HistoryStorage,
+    private val prefs: ServerChoice,
 ) : ViewModel() {
     var detail by mutableStateOf<MovieDetail?>(null); private set
     var sv by mutableIntStateOf(sv); private set
@@ -66,15 +67,19 @@ class NativePlayerViewModel(
         resolve(resume = false)
     }
 
-    fun selectServer(index: Int) {
+    /** Switch server and continue from [currentPositionMs]. Only direct (HLS) servers become the default:
+     *  embed servers carry long, remote-unskippable ads. */
+    fun selectServer(index: Int, currentPositionMs: Long) {
         if (index !in servers.indices) return
         serverIndex = index
         message = null
-        prefs.setServerLabel(source.id, servers[index].label)
+        startPositionMs = currentPositionMs
+        if (servers[index].kind is StreamKind.Hls) prefs.setServerLabel(source.id, servers[index].label)
         loadToken++
     }
 
-    fun retry() = resolve(resume = false)
+    /** After an error: reload this episode from the last saved position. */
+    fun retry() = resolve(resume = true)
 
     /** The stream failed to play: keep the controls open and point at the other servers. */
     fun onPlaybackError() {
@@ -102,6 +107,11 @@ class NativePlayerViewModel(
         job?.cancel()
         loading = true
         message = null
+        // Drop the previous episode's stream right away, so a failed load can't leave it playing
+        // (and saving its position under the new episode).
+        servers = emptyList()
+        serverIndex = 0
+        loadToken++
         job = viewModelScope.launch {
             try {
                 val list = source.servers(slug, ep)

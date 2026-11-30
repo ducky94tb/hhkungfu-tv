@@ -36,14 +36,21 @@ object HistoryCodec {
         (listOf(e) + list.filter { it.slug != e.slug || it.source != e.source }).take(MAX)
 }
 
-class HistoryStore(context: Context) {
+/** Watch history as the players and screens use it (in-memory fakes in tests). */
+interface HistoryStorage {
+    fun all(): List<HistoryEntry>
+    fun get(source: String, slug: String): HistoryEntry?
+    fun save(e: HistoryEntry)
+}
+
+class HistoryStore(context: Context) : HistoryStorage {
     private val prefs = context.getSharedPreferences("history", Context.MODE_PRIVATE)
 
-    fun all(): List<HistoryEntry> = HistoryCodec.decode(prefs.getString(KEY, null))
+    override fun all(): List<HistoryEntry> = HistoryCodec.decode(prefs.getString(KEY, null))
 
-    fun get(source: String, slug: String): HistoryEntry? = all().firstOrNull { it.source == source && it.slug == slug }
+    override fun get(source: String, slug: String): HistoryEntry? = all().firstOrNull { it.source == source && it.slug == slug }
 
-    fun save(e: HistoryEntry) {
+    override fun save(e: HistoryEntry) {
         prefs.edit().putString(KEY, HistoryCodec.encode(HistoryCodec.upsert(all(), e))).apply()
     }
 
