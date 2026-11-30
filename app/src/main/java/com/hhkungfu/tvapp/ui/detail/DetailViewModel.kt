@@ -45,7 +45,7 @@ class DetailViewModel(
         }
     }
 
-    fun refreshHistory() { lastWatched = history.get(slug) }
+    fun refreshHistory() { lastWatched = history.get("hhk", slug) }
 
     fun episodes(): List<Episode> = detail?.tracks?.getOrNull(trackIndex)?.episodes.orEmpty()
 

@@ -31,4 +31,29 @@ class HistoryCodecTest {
         assertEquals("new", out.first().slug)
         assertEquals("s49", out.last().slug)
     }
+
+    @Test fun decodesHistoryWrittenByV10() {
+        val old = """[{"slug":"a","title":"T","poster":"p","ep":"tap-1","epLabel":"Tập 1","sv":1,"updatedAt":1}]"""
+        val e = HistoryCodec.decode(old).single()
+        assertEquals("hhk", e.source)
+        assertEquals(0L, e.positionMs)
+    }
+
+    @Test fun sameSlugInTwoSourcesKeepsBoth() {
+        val a = entry("x").copy(source = "hhk")
+        val b = entry("x").copy(source = "motchill")
+        val out = HistoryCodec.upsert(HistoryCodec.upsert(emptyList(), a), b)
+        assertEquals(listOf("motchill", "hhk"), out.map { it.source })
+    }
+
+    @Test fun resumeOnlyAfterThirtySeconds() {
+        assertEquals(0L, resumePositionMs(29_999))
+        assertEquals(30_000L, resumePositionMs(30_000))
+    }
+
+    @Test fun nearTheEndSavesZero() {
+        assertEquals(0L, positionToSave(posMs = 59 * 60_000L, durationMs = 60 * 60_000L))
+        assertEquals(58 * 60_000L, positionToSave(posMs = 58 * 60_000L, durationMs = 60 * 60_000L))
+        assertEquals(5_000L, positionToSave(posMs = 5_000, durationMs = 0)) // duration unknown
+    }
 }

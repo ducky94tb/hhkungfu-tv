@@ -14,6 +14,10 @@ data class HistoryEntry(
     val epLabel: String,
     val sv: Int,
     val updatedAt: Long,
+    /** Source id; entries written by v1.0.x have none and belong to HHKungfu. */
+    val source: String = "hhk",
+    /** Where playback stopped (native player only); 0 = start of the episode. */
+    val positionMs: Long = 0,
 )
 
 object HistoryCodec {
@@ -27,9 +31,9 @@ object HistoryCodec {
         if (raw.isNullOrBlank()) emptyList()
         else runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyList())
 
-    /** Puts [e] first, dropping any older entry for the same show, keeping at most [MAX]. */
+    /** Puts [e] first, dropping any older entry for the same show of the same source, keeping at most [MAX]. */
     fun upsert(list: List<HistoryEntry>, e: HistoryEntry): List<HistoryEntry> =
-        (listOf(e) + list.filter { it.slug != e.slug }).take(MAX)
+        (listOf(e) + list.filter { it.slug != e.slug || it.source != e.source }).take(MAX)
 }
 
 class HistoryStore(context: Context) {
@@ -37,7 +41,7 @@ class HistoryStore(context: Context) {
 
     fun all(): List<HistoryEntry> = HistoryCodec.decode(prefs.getString(KEY, null))
 
-    fun get(slug: String): HistoryEntry? = all().firstOrNull { it.slug == slug }
+    fun get(source: String, slug: String): HistoryEntry? = all().firstOrNull { it.source == source && it.slug == slug }
 
     fun save(e: HistoryEntry) {
         prefs.edit().putString(KEY, HistoryCodec.encode(HistoryCodec.upsert(all(), e))).apply()
