@@ -9,4 +9,8 @@ class PlayerPrefs(context: Context) {
     var type: PlayerType
         get() = PlayerType.fromId(prefs.getString("type", null))
         set(value) { prefs.edit().putString("type", value.id).apply() }
+
+    /** Label of the server last chosen in the native player of [sourceId] (e.g. "VIP #1"). */
+    fun serverLabel(sourceId: String): String? = prefs.getString("server.$sourceId", null)
+    fun setServerLabel(sourceId: String, label: String) { prefs.edit().putString("server.$sourceId", label).apply() }
 }

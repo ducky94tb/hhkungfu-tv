@@ -11,6 +11,7 @@ import coil3.SingletonImageLoader
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import com.hhkungfu.tvapp.ui.AppNav
+import com.hhkungfu.tvapp.ui.player.NativePlayerScreen
 import com.hhkungfu.tvapp.ui.player.PlayerScreen
 import com.hhkungfu.tvapp.ui.theme.HhkTheme
 import com.hhkungfu.tvapp.update.UpdateDialog
@@ -41,7 +42,7 @@ class MainActivity : ComponentActivity() {
                     versionName = BuildConfig.VERSION_NAME,
                     onCheckUpdate = updates::checkNow,
                     playerScreen = { slug, postId, sv, ep, onExit -> PlayerScreen(slug, postId, sv, ep, onExit) },
-                    watchScreen = { _, _, _, _, _ -> }, // replaced by the native player in the next step
+                    watchScreen = { source, slug, sv, ep, onExit -> NativePlayerScreen(source, slug, sv, ep, onExit) },
                 )
                 UpdateDialog(updates, BuildConfig.VERSION_NAME)
             }
