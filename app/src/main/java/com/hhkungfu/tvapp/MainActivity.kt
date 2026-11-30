@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
                     versionName = BuildConfig.VERSION_NAME,
                     onCheckUpdate = updates::checkNow,
                     playerScreen = { slug, postId, sv, ep, onExit -> PlayerScreen(slug, postId, sv, ep, onExit) },
+                    watchScreen = { _, _, _, _, _ -> }, // replaced by the native player in the next step
                 )
                 UpdateDialog(updates, BuildConfig.VERSION_NAME)
             }

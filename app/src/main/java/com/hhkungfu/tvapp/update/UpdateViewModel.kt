@@ -71,7 +71,7 @@ class UpdateViewModel(private val updater: UpdateSource, private val currentVers
         val s = state as? UpdateState.NeedPermission ?: return
         if (updater.openInstallPermissionSettings()) state = s.copy(settingsOpened = true)
         else state = UpdateState.Failed(
-            "Hãy bật \"Cài ứng dụng không rõ nguồn\" cho HHKungfu TV trong Cài đặt → Bảo mật, rồi thử lại.",
+            "Hãy bật \"Cài ứng dụng không rõ nguồn\" cho Phim TV trong Cài đặt → Bảo mật, rồi thử lại.",
             s.release,
         )
     }

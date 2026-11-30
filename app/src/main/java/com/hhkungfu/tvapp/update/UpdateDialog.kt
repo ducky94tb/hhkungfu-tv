@@ -72,8 +72,8 @@ fun UpdateDialog(vm: UpdateViewModel, currentVersion: String) {
                 is UpdateState.NeedPermission -> {
                     Title("Cần cấp quyền cài đặt")
                     Body(
-                        if (s.settingsOpened) "Bật \"Cho phép từ nguồn này\" cho HHKungfu TV rồi bấm Back để quay lại — việc cài đặt sẽ tự tiếp tục."
-                        else "Android cần bạn cho phép HHKungfu TV cài ứng dụng. Bấm \"Mở cài đặt\", bật quyền, rồi quay lại."
+                        if (s.settingsOpened) "Bật \"Cho phép từ nguồn này\" cho Phim TV rồi bấm Back để quay lại — việc cài đặt sẽ tự tiếp tục."
+                        else "Android cần bạn cho phép Phim TV cài ứng dụng. Bấm \"Mở cài đặt\", bật quyền, rồi quay lại."
                     )
                     Actions(primary = "Mở cài đặt" to vm::openPermissionSettings, secondary = "Để sau" to vm::dismiss)
                 }

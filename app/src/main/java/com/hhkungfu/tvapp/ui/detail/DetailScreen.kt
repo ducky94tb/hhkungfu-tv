@@ -47,6 +47,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.hhkungfu.tvapp.AppGraph
 import com.hhkungfu.tvapp.data.MovieDetail
+import com.hhkungfu.tvapp.data.source.Sources
 import com.hhkungfu.tvapp.ui.components.ErrorBox
 import com.hhkungfu.tvapp.ui.components.requestFocusWhenReady
 import com.hhkungfu.tvapp.ui.theme.Accent
@@ -57,9 +58,9 @@ import com.hhkungfu.tvapp.ui.theme.TextDim
 private const val EpisodeColumns = 8
 
 @Composable
-fun DetailScreen(slug: String, onPlay: (slug: String, postId: Int, sv: Int, ep: String) -> Unit) {
-    val vm: DetailViewModel = viewModel(key = "detail/$slug") {
-        DetailViewModel(slug, AppGraph.repository, AppGraph.history)
+fun DetailScreen(sourceId: String, slug: String, onPlay: (slug: String, postId: Int, sv: Int, ep: String) -> Unit) {
+    val vm: DetailViewModel = viewModel(key = "detail/$sourceId/$slug") {
+        DetailViewModel(Sources.byId(sourceId), slug, AppGraph.history)
     }
     LaunchedEffect(Unit) { vm.refreshHistory() }
 

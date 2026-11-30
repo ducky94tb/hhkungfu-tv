@@ -24,11 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Button
+import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.hhkungfu.tvapp.AppGraph
@@ -45,12 +47,12 @@ private val SidePadding = 48.dp
 
 @Composable
 fun HomeScreen(
-    onOpenMovie: (slug: String) -> Unit,
-    onOpenSearch: () -> Unit,
+    onOpenMovie: (MovieCard) -> Unit,
+    onOpenSearch: (sourceId: String) -> Unit,
     versionName: String,
     onCheckUpdate: () -> Unit,
 ) {
-    val vm: HomeViewModel = viewModel { HomeViewModel(AppGraph.repository, AppGraph.history) }
+    val vm: HomeViewModel = viewModel { HomeViewModel(AppGraph.history, AppGraph.uiPrefs) }
     LaunchedEffect(Unit) { vm.refreshHistory() }
     val listState = rememberLazyListState()
 
@@ -59,12 +61,22 @@ fun HomeScreen(
             Modifier.fillMaxWidth().padding(horizontal = SidePadding, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("HHKungfu", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text(" TV", color = TextDim, fontSize = 28.sp)
+            Text("Phim", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text(" TV", color = TextDim, fontSize = 28.sp, modifier = Modifier.padding(end = 32.dp))
+            // Source tabs: the selected one is filled with the accent colour.
+            vm.sources.forEach { s ->
+                val selected = s.id == vm.source.id
+                Button(
+                    onClick = { vm.selectSource(s) },
+                    modifier = Modifier.padding(end = 12.dp),
+                    colors = if (selected) ButtonDefaults.colors(containerColor = Accent, contentColor = Color.White)
+                    else ButtonDefaults.colors(),
+                ) { Text(s.name) }
+            }
             Spacer(Modifier.weight(1f))
             Text("v$versionName", color = TextDim, fontSize = 14.sp, modifier = Modifier.padding(end = 16.dp))
             Button(onClick = onCheckUpdate, modifier = Modifier.padding(end = 12.dp)) { Text("⟳  Cập nhật") }
-            Button(onClick = onOpenSearch) { Text("🔍  Tìm kiếm") }
+            Button(onClick = { onOpenSearch(vm.source.id) }) { Text("🔍  Tìm kiếm") }
         }
         LazyColumn(
             state = listState,
@@ -83,8 +95,9 @@ fun HomeScreen(
                 }
             }
             vm.rows.forEach { (section, pager) ->
-                item(key = section.name) {
-                    PagedRow(rowKey = section.name, title = section.title, pager = pager, vm = vm, onOpenMovie = onOpenMovie)
+                val rowKey = "${vm.source.id}:${section.id}"
+                item(key = rowKey) {
+                    PagedRow(rowKey = rowKey, title = section.title, pager = pager, vm = vm, onOpenMovie = onOpenMovie)
                 }
             }
         }
@@ -92,7 +105,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun PagedRow(rowKey: String, title: String, pager: Pager, vm: HomeViewModel, onOpenMovie: (String) -> Unit) {
+private fun PagedRow(rowKey: String, title: String, pager: Pager, vm: HomeViewModel, onOpenMovie: (MovieCard) -> Unit) {
     if (pager.loaded && pager.items.isEmpty() && pager.error == null) return // empty rows are hidden
     if (pager.items.isEmpty()) {
         Column(Modifier.padding(horizontal = SidePadding)) {
@@ -112,7 +125,7 @@ private fun CardRow(
     title: String,
     items: List<MovieCard>,
     vm: HomeViewModel,
-    onOpenMovie: (String) -> Unit,
+    onOpenMovie: (MovieCard) -> Unit,
     onNearEnd: () -> Unit = {},
 ) {
     Column {
@@ -122,13 +135,13 @@ private fun CardRow(
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             itemsIndexedWithKey(items) { index, movie ->
-                val key = "$rowKey/${movie.slug}"
+                val key = "$rowKey/${movie.source}/${movie.slug}"
                 val requester = remember { FocusRequester() }
                 var hasFocus by remember { mutableStateOf(false) }
                 val restore = vm.lastFocusKey == key || (vm.lastFocusKey == null && index == 0 && isFirstRow(vm, rowKey))
                 MovieCardView(
                     movie = movie,
-                    onClick = { onOpenMovie(movie.slug) },
+                    onClick = { onOpenMovie(movie) },
                     modifier = Modifier.focusRequester(requester),
                     onFocused = {
                         hasFocus = true
@@ -143,7 +156,7 @@ private fun CardRow(
 }
 
 private fun isFirstRow(vm: HomeViewModel, rowKey: String): Boolean =
-    if (vm.continueWatching.isNotEmpty()) rowKey == "history" else rowKey == vm.rows.first().first.name
+    if (vm.continueWatching.isNotEmpty()) rowKey == "history" else rowKey == "${vm.source.id}:${vm.rows.first().first.id}"
 
 @Composable
 private fun RowTitle(title: String) {
@@ -153,5 +166,5 @@ private fun RowTitle(title: String) {
 private inline fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedWithKey(
     items: List<MovieCard>,
     crossinline content: @Composable androidx.compose.foundation.lazy.LazyItemScope.(Int, MovieCard) -> Unit,
-) = items(count = items.size, key = { items[it].slug }) { i -> content(i, items[i]) }
+) = items(count = items.size, key = { "${items[it].source}/${items[it].slug}" }) { i -> content(i, items[i]) }
 

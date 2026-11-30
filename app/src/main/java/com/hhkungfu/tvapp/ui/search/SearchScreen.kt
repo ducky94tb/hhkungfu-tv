@@ -46,7 +46,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.hhkungfu.tvapp.AppGraph
-import com.hhkungfu.tvapp.data.HhkRepository
+import com.hhkungfu.tvapp.data.MovieCard
+import com.hhkungfu.tvapp.data.source.Sources
+import com.hhkungfu.tvapp.data.source.VideoSource
 import com.hhkungfu.tvapp.ui.Pager
 import com.hhkungfu.tvapp.ui.components.ErrorBox
 import com.hhkungfu.tvapp.ui.components.MovieCardView
@@ -56,7 +58,7 @@ import com.hhkungfu.tvapp.ui.theme.Background
 import com.hhkungfu.tvapp.ui.theme.SurfaceColor
 import com.hhkungfu.tvapp.ui.theme.TextDim
 
-class SearchViewModel(private val repo: HhkRepository) : ViewModel() {
+class SearchViewModel(private val source: VideoSource) : ViewModel() {
     var query by mutableStateOf(""); private set
     var pager by mutableStateOf<Pager?>(null); private set
 
@@ -68,15 +70,16 @@ class SearchViewModel(private val repo: HhkRepository) : ViewModel() {
         if (trimmed.isEmpty() || (trimmed == query && pager?.error == null)) return
         query = trimmed
         lastFocusedSlug = null
-        pager = Pager(viewModelScope) { page -> repo.search(trimmed, page) }.also { it.loadMore() }
+        pager = Pager(viewModelScope) { page -> source.search(trimmed, page) }.also { it.loadMore() }
     }
 }
 
 private const val Columns = 6
 
 @Composable
-fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
-    val vm: SearchViewModel = viewModel { SearchViewModel(AppGraph.repository) }
+fun SearchScreen(sourceId: String, onOpenMovie: (MovieCard) -> Unit) {
+    val source = Sources.byId(sourceId)
+    val vm: SearchViewModel = viewModel(key = "search/${source.id}") { SearchViewModel(source) }
     var text by rememberSaveable { mutableStateOf(vm.query) }
     val fieldFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -89,7 +92,7 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
     LaunchedEffect(Unit) { if (vm.pager == null) runCatching { fieldFocus.requestFocus() } }
 
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 48.dp, vertical = 24.dp)) {
-        Text("Tìm kiếm phim", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(bottom = 16.dp))
+        Text("Tìm kiếm phim — ${source.name}", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(bottom = 16.dp))
         BasicTextField(
             value = text,
             onValueChange = { text = it },
@@ -157,7 +160,7 @@ fun SearchScreen(onOpenMovie: (slug: String) -> Unit) {
                         MovieCardView(
                             movie = movie,
                             width = 150.dp,
-                            onClick = { onOpenMovie(movie.slug) },
+                            onClick = { onOpenMovie(movie) },
                             modifier = (if (i == 0) Modifier.focusRequester(firstResult) else Modifier).focusRequester(restore),
                             onFocused = {
                                 restored = true

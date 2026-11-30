@@ -4,6 +4,7 @@ import android.content.Context
 import com.hhkungfu.tvapp.data.HhkRepository
 import com.hhkungfu.tvapp.data.HistoryStore
 import com.hhkungfu.tvapp.data.PlayerPrefs
+import com.hhkungfu.tvapp.data.UiPrefs
 import okhttp3.OkHttpClient
 
 /** Process-wide singletons (no DI framework for an app this size). */
@@ -14,9 +15,12 @@ object AppGraph {
         private set
     lateinit var playerPrefs: PlayerPrefs
         private set
+    lateinit var uiPrefs: UiPrefs
+        private set
 
     fun init(context: Context) {
         if (!::history.isInitialized) history = HistoryStore(context.applicationContext)
         if (!::playerPrefs.isInitialized) playerPrefs = PlayerPrefs(context.applicationContext)
+        if (!::uiPrefs.isInitialized) uiPrefs = UiPrefs(context.applicationContext)
     }
 }

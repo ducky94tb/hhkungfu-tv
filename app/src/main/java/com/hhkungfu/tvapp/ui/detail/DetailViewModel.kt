@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hhkungfu.tvapp.data.Episode
-import com.hhkungfu.tvapp.data.HhkRepository
+import com.hhkungfu.tvapp.data.source.VideoSource
 import com.hhkungfu.tvapp.data.HistoryEntry
 import com.hhkungfu.tvapp.data.HistoryStore
 import com.hhkungfu.tvapp.data.MovieDetail
@@ -18,8 +18,8 @@ import kotlinx.coroutines.launch
 data class PlayTarget(val label: String, val sv: Int, val ep: String)
 
 class DetailViewModel(
+    private val source: VideoSource,
     private val slug: String,
-    private val repo: HhkRepository,
     private val history: HistoryStore,
 ) : ViewModel() {
     var detail by mutableStateOf<MovieDetail?>(null); private set
@@ -33,7 +33,7 @@ class DetailViewModel(
         error = null
         viewModelScope.launch {
             try {
-                val d = repo.detail(slug)
+                val d = source.detail(slug)
                 detail = d
                 refreshHistory()
                 lastWatched?.let { h -> d.tracks.indexOfFirst { it.sv == h.sv }.takeIf { it >= 0 }?.let { trackIndex = it } }
@@ -45,7 +45,7 @@ class DetailViewModel(
         }
     }
 
-    fun refreshHistory() { lastWatched = history.get("hhk", slug) }
+    fun refreshHistory() { lastWatched = history.get(source.id, slug) }
 
     fun episodes(): List<Episode> = detail?.tracks?.getOrNull(trackIndex)?.episodes.orEmpty()
 
