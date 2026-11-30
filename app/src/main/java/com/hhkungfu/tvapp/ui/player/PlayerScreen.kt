@@ -57,9 +57,10 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
     val overlayFocus = remember { FocusRequester() }
     var overlay by remember { mutableStateOf(false) }
     var activity by remember { mutableIntStateOf(0) } // bumps on every key press, restarts the auto-hide timer
+    var pointer by remember { mutableStateOf(false) } // remote-driven pointer for the embed's touch-only buttons
 
     // Problems (no video on this server, network error) keep the controls open so the user can act.
-    val showOverlay = overlay || vm.message != null
+    val showOverlay = !pointer && (overlay || vm.message != null)
 
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -71,7 +72,8 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
         if (overlay && vm.message == null) overlay = false else onExit()
     }
 
-    LaunchedEffect(showOverlay) {
+    LaunchedEffect(showOverlay, pointer) {
+        if (pointer) return@LaunchedEffect // the pointer layer takes focus itself
         runCatching { if (showOverlay) overlayFocus.requestFocus() else keyCatcher.requestFocus() }
     }
     LaunchedEffect(overlay, activity) {
@@ -87,7 +89,7 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
             .background(Color.Black)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) activity++
-                if (showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (pointer || showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (playerKeyAction(e.key.nativeKeyCode, e.nativeKeyEvent.repeatCount)) {
                     PlayerKeyAction.TOGGLE_PLAYBACK -> { controller.togglePlayback(); true }
                     PlayerKeyAction.SEEK_BACK -> { controller.seek(forward = false); true }
@@ -108,13 +110,14 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
             Text("Đang tải ${vm.currentLabel}…", color = TextDim, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
         }
         if (showOverlay) {
-            Controls(vm, overlayFocus, Modifier.align(Alignment.BottomCenter))
+            Controls(vm, overlayFocus, Modifier.align(Alignment.BottomCenter), onPointer = { overlay = false; pointer = true })
         }
+        if (pointer) PointerLayer(controller, onExit = { pointer = false })
     }
 }
 
 @Composable
-private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: Modifier) {
+private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: Modifier, onPointer: () -> Unit) {
     val prev = vm.prev()
     val next = vm.next()
     val focus = controlsInitialFocus(hasNext = next != null, hasError = vm.message != null)
@@ -155,6 +158,8 @@ private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: 
                     else ButtonDefaults.colors(),
                 ) { Text(t.label) }
             }
+            Spacer(Modifier.width(24.dp))
+            Button(onClick = onPointer) { Text("🖱  Chạm màn hình") }
         }
     }
 }

@@ -67,8 +67,12 @@ class EmbedController {
     /** Simulates a finger tap in the middle of the player (play/pause in the embed player). */
     fun tapCenter() {
         val v = webView ?: return
-        val x = v.width / 2f
-        val y = v.height / 2f
+        tapAt(v.width / 2f, v.height / 2f)
+    }
+
+    /** Simulates a finger tap at ([x], [y]) in WebView pixels (pointer mode). */
+    fun tapAt(x: Float, y: Float) {
+        val v = webView ?: return
         val t = SystemClock.uptimeMillis()
         // Chromium ignores touch events without a touchscreen source / finger tool type.
         val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })

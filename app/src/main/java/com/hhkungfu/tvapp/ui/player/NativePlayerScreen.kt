@@ -108,6 +108,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
     var playing by remember { mutableStateOf(false) }
     var playWhenReady by remember { mutableStateOf(true) }
     var subtitlesOn by remember { mutableStateOf(true) }
+    var pointer by remember { mutableStateOf(false) } // remote-driven pointer for embed servers' touch-only buttons
 
     val server = vm.server
     val hls = server?.kind as? StreamKind.Hls
@@ -115,7 +116,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
     // "Paused" means the viewer paused — not buffering, which also has isPlaying == false.
     val paused = hls != null && !playWhenReady && !vm.loading
     // Problems and pauses keep the controls open so the user always sees what to do next.
-    val showOverlay = overlay || vm.message != null || paused
+    val showOverlay = !pointer && (overlay || vm.message != null || paused)
 
     val view = LocalView.current
     DisposableEffect(Unit) {
@@ -142,6 +143,8 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
             player.release()
         }
     }
+
+    LaunchedEffect(embedUrl) { if (embedUrl == null) pointer = false }
 
     // Leaving the app (Home, another app, the update installer) pauses playback and saves the position.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -230,7 +233,8 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
         }
     }
 
-    LaunchedEffect(showOverlay) {
+    LaunchedEffect(showOverlay, pointer) {
+        if (pointer) return@LaunchedEffect // the pointer layer takes focus itself
         if (showOverlay) overlayFocus.requestFocusWhenReady({ overlayFocused }) else runCatching { keyCatcher.requestFocus() }
     }
     LaunchedEffect(overlay, activity, paused) {
@@ -246,7 +250,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
             .background(Color.Black)
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown) activity++
-                if (showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (pointer || showOverlay || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val repeat = e.nativeKeyEvent.repeatCount
                 when (playerKeyAction(e.key.nativeKeyCode, repeat)) {
                     PlayerKeyAction.TOGGLE_PLAYBACK -> { togglePlayback(); true }
@@ -333,6 +337,10 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
                             else ButtonDefaults.colors(),
                         ) { Text(s.label) }
                     }
+                    if (embedUrl != null) {
+                        Spacer(Modifier.width(16.dp))
+                        Button(onClick = { overlay = false; pointer = true }) { Text("🖱  Chạm màn hình") }
+                    }
                     if (hls?.subtitleUrl != null) {
                         Spacer(Modifier.width(16.dp))
                         Button(onClick = { subtitlesOn = !subtitlesOn }) {
@@ -342,6 +350,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
                 }
             }
         }
+        if (pointer && embedUrl != null) PointerLayer(embed, onExit = { pointer = false })
     }
 }
 
