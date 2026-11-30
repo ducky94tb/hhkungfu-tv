@@ -110,14 +110,14 @@ fun PlayerScreen(slug: String, postId: Int, sv: Int, ep: String, onExit: () -> U
             Text("Đang tải ${vm.currentLabel}…", color = TextDim, fontSize = 18.sp, modifier = Modifier.align(Alignment.Center))
         }
         if (showOverlay) {
-            Controls(vm, overlayFocus, Modifier.align(Alignment.BottomCenter), onPointer = { overlay = false; pointer = true })
+            Controls(vm, controller, overlayFocus, Modifier.align(Alignment.BottomCenter), onPointer = { overlay = false; pointer = true })
         }
         if (pointer) PointerLayer(controller, onExit = { pointer = false })
     }
 }
 
 @Composable
-private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: Modifier, onPointer: () -> Unit) {
+private fun Controls(vm: PlayerViewModel, controller: EmbedController, firstFocus: FocusRequester, modifier: Modifier, onPointer: () -> Unit) {
     val prev = vm.prev()
     val next = vm.next()
     val focus = controlsInitialFocus(hasNext = next != null, hasError = vm.message != null)
@@ -158,8 +158,13 @@ private fun Controls(vm: PlayerViewModel, firstFocus: FocusRequester, modifier: 
                     else ButtonDefaults.colors(),
                 ) { Text(t.label) }
             }
-            Spacer(Modifier.width(24.dp))
-            Button(onClick = onPointer) { Text("🖱  Chạm màn hình") }
+        }
+        // Tools for the embed player on their own row, so the row above never overflows the screen.
+        if (vm.embedUrl != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onPointer) { Text("🖱  Chạm màn hình") }
+                AdBlockButton(controller)
+            }
         }
     }
 }

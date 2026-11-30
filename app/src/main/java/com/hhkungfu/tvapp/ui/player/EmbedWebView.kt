@@ -10,10 +10,16 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.hhkungfu.tvapp.AppGraph
+import java.io.ByteArrayInputStream
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
@@ -30,6 +36,22 @@ class EmbedController {
 
     /** The embed page finished loading; a tap before that hits an empty page and must not count. */
     internal var pageReady = false
+
+    /** Host of the embed page: ad-filter rules with "third-party"/"domain=" are judged against it. */
+    @Volatile internal var pageHost: String = ""
+
+    /** Requests blocked by the ad blocker on the current page. */
+    var blocked by mutableIntStateOf(0)
+        internal set
+
+    /** Reloads the embed (e.g. after turning ad blocking on or off). */
+    fun reload() {
+        val v = webView ?: return
+        v.tag = null
+        reloadRequest?.invoke(v)
+    }
+
+    internal var reloadRequest: ((WebView) -> Unit)? = null
 
     /**
      * OK on the remote. The first press taps the player to start it; JW Player on a touch device
@@ -122,6 +144,16 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
                 settings.javaScriptCanOpenWindowsAutomatically = false
                 settings.setSupportMultipleWindows(false)
                 webViewClient = object : WebViewClient() {
+                    // Ad blocking (Adblock Plus filter lists): answer blocked requests with an empty 204.
+                    override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                        if (request.isForMainFrame) return null
+                        val url = request.url.toString()
+                        val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"]
+                        if (!AppGraph.adBlocker.shouldBlock(url, controller.pageHost, accept)) return null
+                        view.post { controller.blocked++ }
+                        return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                    }
+
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                         request.isForMainFrame
 
@@ -141,8 +173,17 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
         },
         update = { view ->
             val wanted = embedUrl
+            controller.reloadRequest = { v ->
+                v.tag = wanted
+                controller.started = false
+                controller.pageReady = false
+                controller.blocked = 0
+                if (wanted != null) v.loadDataWithBaseURL(Urls.BASE + "/", embedHtml(wanted), "text/html", "utf-8", null)
+            }
             if (view.tag != wanted) {
                 view.tag = wanted
+                controller.pageHost = wanted?.let { android.net.Uri.parse(it).host.orEmpty() }.orEmpty()
+                controller.blocked = 0
                 controller.started = false
                 controller.pageReady = false
                 if (wanted == null) view.loadUrl("about:blank")

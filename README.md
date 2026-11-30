@@ -1,8 +1,9 @@
 # HHKungfu TV
 
-Ứng dụng **Android TV** (không chính thức) để xem phim hoạt hình trên [hhkungfu.ee](https://hhkungfu.ee) bằng remote.
+Ứng dụng **Android TV** (không chính thức) "Phim TV" để xem phim trên [hhkungfu.ee](https://hhkungfu.ee) và
+Motchill ([motchill.win](https://motchill.win)) bằng remote.
 
-> ⚠️ Đây là dự án cá nhân, **không liên quan** tới hhkungfu.ee. Ứng dụng chỉ đọc các trang công khai của
+> ⚠️ Đây là dự án cá nhân, **không liên quan** tới hhkungfu.ee hay Motchill. Ứng dụng chỉ đọc các trang công khai của
 > website và mở trình phát nhúng của chính website trong WebView; không tải, lưu hay phát tán video.
 > Nội dung thuộc về các bên sở hữu tương ứng.
 
@@ -20,6 +21,11 @@
   | **↑ / ↓** (hoặc Menu) | Mở thanh Tập trước / Tập sau / đổi server |
   | **⏮ / ⏭** | Tập trước / tập sau |
   | **Back** | Đóng thanh điều khiển, rồi thoát trình phát |
+- **Chế độ con trỏ** ("🖱 Chạm màn hình" trên thanh điều khiển): di chuyển con trỏ bằng mũi tên, OK để chạm —
+  dùng cho các nút chỉ bấm được bằng cảm ứng trong trình phát nhúng (bỏ qua quảng cáo, đóng thông báo).
+- **Chặn quảng cáo** kiểu Adblock Plus trong trình phát nhúng ("🛡 Chặn QC: Bật/Tắt"): dùng bộ lọc
+  [EasyList](https://easylist.to) và [ABPVN](https://github.com/abpvn/abpvn) (app tự tải từ trang chính thức,
+  làm mới mỗi 4 ngày) cùng vài luật riêng. Logo/chữ in sẵn trong video thì không gỡ được.
 - **Tự cập nhật** từ GitHub Releases: khi có bản mới, app hỏi và tự tải, mở trình cài đặt.
 
 Yêu cầu: Android TV / TV box chạy Android 6.0 trở lên.

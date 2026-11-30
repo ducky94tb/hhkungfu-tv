@@ -337,15 +337,18 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
                             else ButtonDefaults.colors(),
                         ) { Text(s.label) }
                     }
-                    if (embedUrl != null) {
-                        Spacer(Modifier.width(16.dp))
-                        Button(onClick = { overlay = false; pointer = true }) { Text("🖱  Chạm màn hình") }
-                    }
                     if (hls?.subtitleUrl != null) {
                         Spacer(Modifier.width(16.dp))
                         Button(onClick = { subtitlesOn = !subtitlesOn }) {
                             Text(if (subtitlesOn) "Phụ đề: Bật" else "Phụ đề: Tắt")
                         }
+                    }
+                }
+                // Embed tools on their own row so the row above never overflows the screen.
+                if (embedUrl != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { overlay = false; pointer = true }) { Text("🖱  Chạm màn hình") }
+                        AdBlockButton(embed)
                     }
                 }
             }

@@ -29,7 +29,19 @@ object HistoryCodec {
 
     fun decode(raw: String?): List<HistoryEntry> =
         if (raw.isNullOrBlank()) emptyList()
-        else runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyList())
+        else runCatching { json.decodeFromString(serializer, raw) }.getOrDefault(emptyList()).map(::migrate)
+
+    private val legacyNumbered = Regex("""^tap-0*(\d+)-sv-\d+$""")
+    private val legacyServer = Regex("""^(.+)-sv-\d+$""")
+
+    /** v1.1.0 Motchill (motchillko.com) saved "tap-05-sv-0"; motchill.win calls the same episode "tap-5". */
+    private fun migrate(e: HistoryEntry): HistoryEntry {
+        if (e.source != "motchill") return e
+        val ep = legacyNumbered.matchEntire(e.ep)?.let { "tap-${it.groupValues[1]}" }
+            ?: legacyServer.matchEntire(e.ep)?.groupValues?.get(1)
+            ?: return e
+        return e.copy(ep = ep, sv = 0)
+    }
 
     /** Puts [e] first, dropping any older entry for the same show of the same source, keeping at most [MAX]. */
     fun upsert(list: List<HistoryEntry>, e: HistoryEntry): List<HistoryEntry> =

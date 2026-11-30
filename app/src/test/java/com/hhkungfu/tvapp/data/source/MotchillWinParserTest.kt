@@ -38,7 +38,24 @@ class MotchillWinParserTest {
 
     @Test fun parsesSearch() = assertTrue(MotchillWinParser.parseMovies(fixture("search.json")).items.isNotEmpty())
 
-    @Test fun garbageIsAnEmptyPage() = assertTrue(MotchillWinParser.parseMovies("<html>blocked</html>").items.isEmpty())
+    // A block/challenge page answered with 200 must show the row's error + "Thử lại", not an empty row.
+    @Test(expected = java.io.IOException::class) fun nonJsonBodyIsAnError() { MotchillWinParser.parseMovies("<html>blocked</html>") }
+
+    @Test fun pagingContinuesWhenAPageHasOnlyNonMovies() {
+        val page = MotchillWinParser.parseMovies("""{"items":[{"item_type":"collection","slug":"x"}],"total":100,"page":1,"page_size":24}""")
+        assertTrue(page.items.isEmpty())
+        assertTrue(page.hasNextPage)
+    }
+
+    @Test fun pagingWithoutTotalFallsBackToAFullPage() {
+        val items = (1..24).joinToString(",") { """{"slug":"m$it","title":"M"}""" }
+        assertTrue(MotchillWinParser.parseMovies("""{"items":[$items],"total":0,"page":1,"page_size":24,"computing":true}""").hasNextPage)
+    }
+
+    @Test fun badgeWithoutCurrentEpisodeUsesTotal() = assertEquals(
+        "Full (16/16)",
+        MotchillWinParser.parseMovies("""{"items":[{"slug":"a","title":"A","status":"completed","episode_total":16}],"total":1,"page":1,"page_size":24}""").items[0].badge,
+    )
 
     @Test fun parsesMovieDetail() {
         val (d, rawId) = MotchillWinParser.parseMovie(fixture("movie_series.json"))

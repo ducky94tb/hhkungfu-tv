@@ -56,4 +56,15 @@ class HistoryCodecTest {
         assertEquals(58 * 60_000L, positionToSave(posMs = 58 * 60_000L, durationMs = 60 * 60_000L))
         assertEquals(5_000L, positionToSave(posMs = 5_000, durationMs = 0)) // duration unknown
     }
+
+    @Test fun motchillkoEpisodeIdsAreMappedToMotchillWin() {
+        val old = """[
+            {"slug":"a","title":"T","poster":"p","ep":"tap-05-sv-0","epLabel":"Tập 05","sv":0,"updatedAt":2,"source":"motchill","positionMs":600000},
+            {"slug":"b","title":"T","poster":"p","ep":"tap-full-sv-0","epLabel":"Full","sv":0,"updatedAt":1,"source":"motchill"},
+            {"slug":"c","title":"T","poster":"p","ep":"tap-05","epLabel":"Tập 5","sv":1,"updatedAt":0,"source":"hhk"}
+        ]"""
+        val list = HistoryCodec.decode(old)
+        assertEquals(listOf("tap-5", "tap-full", "tap-05"), list.map { it.ep })
+        assertEquals(600_000L, list[0].positionMs)
+    }
 }

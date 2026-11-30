@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import org.jsoup.Jsoup
+import java.io.IOException
 import java.net.URLEncoder
 
 /** JSON API behind motchill.win (the site's own "/api/hub" proxy). */
@@ -60,7 +61,6 @@ private data class WinMovie(
     val genres: List<WinNamed>? = null,
     val status: String? = null,
     val duration: String? = null,
-    val year: Int? = null,
 )
 
 @Serializable
@@ -82,11 +82,14 @@ private data class WinEpisode(
 object MotchillWinParser {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; isLenient = true }
 
+    /** Throws [IOException] for a body that isn't the API's JSON (block or challenge page), so the row shows "Thử lại". */
     fun parseMovies(body: String): Page<MovieCard> {
-        val p = runCatching { json.decodeFromString(WinPage.serializer(), body) }.getOrNull() ?: return Page(emptyList(), false)
+        val p = runCatching { json.decodeFromString(WinPage.serializer(), body) }.getOrNull()
+            ?: throw IOException("unexpected response")
         val items = p.items.filter { it.slug.isNotBlank() && (it.itemType == null || it.itemType == "movie") }.map { it.toCard() }
-        val size = if (p.pageSize > 0) p.pageSize else items.size
-        return Page(items, hasNextPage = items.isNotEmpty() && p.page * size < p.total)
+        val size = if (p.pageSize > 0) p.pageSize else MotchillWinApi.PAGE_SIZE
+        val more = if (p.total > 0) p.page * size < p.total else p.items.size >= size // total may be 0 while "computing"
+        return Page(items, hasNextPage = p.items.isNotEmpty() && more)
     }
 
     /** The movie without episodes, plus its numeric id (needed for the episodes request). */
@@ -136,7 +139,7 @@ object MotchillWinParser {
 
     private fun WinItem.toCard(): MovieCard {
         val episodes = when {
-            status == "completed" && (episodeTotal ?: 0) > 1 -> "Full ($episodeCurrent/$episodeTotal)"
+            status == "completed" && (episodeTotal ?: 0) > 1 -> "Full (${episodeCurrent ?: episodeTotal}/$episodeTotal)"
             status == "completed" -> "Full"
             else -> latestEpisode?.takeIf { it.isNotBlank() }
         }
