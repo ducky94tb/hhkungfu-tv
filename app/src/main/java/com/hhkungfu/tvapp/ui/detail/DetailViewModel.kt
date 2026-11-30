@@ -60,10 +60,13 @@ fun playTargetFor(d: MovieDetail, lastWatched: HistoryEntry?, trackIndex: Int): 
     if (lastWatched != null) {
         val track = d.tracks.firstOrNull { it.sv == lastWatched.sv } ?: d.tracks.firstOrNull()
         if (track != null && track.episodes.any { it.ep == lastWatched.ep }) {
-            return PlayTarget("▶  Xem tiếp ${lastWatched.epLabel}", track.sv, lastWatched.ep)
+            val label = if (track.episodes.size == 1) "▶  Xem tiếp" else "▶  Xem tiếp ${lastWatched.epLabel}"
+            return PlayTarget(label, track.sv, lastWatched.ep)
         }
     }
     val track = d.tracks.getOrNull(trackIndex) ?: d.tracks.firstOrNull() ?: return null
     val first = track.episodes.lastOrNull() ?: return null // list is newest-first
-    return PlayTarget("▶  Xem từ ${first.label}", track.sv, first.ep)
+    // A film with a single episode ("Full") has nothing to choose between.
+    val label = if (track.episodes.size == 1) "▶  Xem phim" else "▶  Xem từ ${first.label}"
+    return PlayTarget(label, track.sv, first.ep)
 }

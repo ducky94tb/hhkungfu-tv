@@ -27,6 +27,7 @@ object MotchillUrls {
 
 /** Pure HTML → model conversion for motchillko.com (WordPress, ophim-theme-motchill). */
 object MotchillParser {
+    private val UNSUPPORTED_HLS_SOURCES = setOf("vs")
     private val epPattern = Regex("""/xem-phim/[^/]+/([^/]+)/?$""")
     private val svPattern = Regex("""-sv-(\d+)$""")
 
@@ -71,7 +72,10 @@ object MotchillParser {
         return detail to firstEp
     }
 
-    /** Episode groups on a watch page: ".server-episode-block" label followed by its ".list-episode". */
+    /**
+     * Episode groups on a watch page: ".server-episode-block" label followed by its ".list-episode".
+     * The site lists oldest first; episodes are returned newest first like the rest of the app expects.
+     */
     fun parseEpisodes(html: String): List<Track> {
         val doc = Jsoup.parse(html, MotchillUrls.BASE + "/")
         return doc.select(".server-episode-block").mapNotNull { block ->
@@ -82,15 +86,21 @@ object MotchillParser {
                 val ep = epOf(a.absUrl("href")) ?: return@mapNotNull null
                 val text = a.text().trim()
                 Episode(label = if (text.firstOrNull()?.isDigit() == true) "Tập $text" else text.ifEmpty { ep }, ep = ep)
-            }.distinctBy { it.ep }
+            }.distinctBy { it.ep }.reversed()
             if (episodes.isEmpty()) return@mapNotNull null
             val sv = svPattern.find(episodes.first().ep)?.groupValues?.get(1)?.toIntOrNull() ?: 0
             Track(block.text().trim().trimEnd(':').trim().ifEmpty { "Server ${sv + 1}" }, sv, episodes)
         }.distinctBy { it.sv }
     }
 
+    /**
+     * Server buttons of a watch page. HLS servers from the "vs" host are skipped: their segments are
+     * MPEG-TS hidden behind a PNG image header, which the native player can't decode (it hung the
+     * decoder); the same video is offered by that host's embed server.
+     */
     fun parseServers(html: String): List<StreamServer> =
         Jsoup.parse(html, MotchillUrls.BASE + "/").select("a.streaming-server[data-link]").mapNotNull { a ->
+            if (a.attr("data-type") == "m3u8" && a.attr("data-source") in UNSUPPORTED_HLS_SOURCES) return@mapNotNull null
             val link = a.attr("data-link").trim().takeIf { it.startsWith("https://") || it.startsWith("http://") }
                 ?: return@mapNotNull null
             val kind = when (a.attr("data-type")) {

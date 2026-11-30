@@ -51,8 +51,9 @@ class MotchillParserTest {
         assertEquals("Vietsub", tracks[0].name)
         assertEquals(0, tracks[0].sv)
         assertEquals(16, tracks[0].episodes.size)
-        assertEquals(Episode("Tập 01", "tap-01-sv-0"), tracks[0].episodes.first())
-        assertEquals(Episode("Tập 16", "tap-16-sv-0"), tracks[0].episodes.last())
+        // Newest first, like HHKungfu: "Xem từ" and Tập sau/Tập trước rely on that order.
+        assertEquals(Episode("Tập 16", "tap-16-sv-0"), tracks[0].episodes.first())
+        assertEquals(Episode("Tập 01", "tap-01-sv-0"), tracks[0].episodes.last())
     }
 
     @Test fun parsesSingleFilmEpisode() =
@@ -63,14 +64,14 @@ class MotchillParserTest {
 
     @Test fun parsesSeriesServers() {
         val s = MotchillParser.parseServers(fixture("watch_series_ep1.html"))
-        assertEquals(listOf("VIP #1", "VIP #2", "VIP #3", "VIP #4"), s.map { it.label })
+        // VIP #2 (data-source="vs") disguises its HLS segments as PNG images, which hangs the decoder;
+        // it is skipped — VIP #4 is the same video in its own embed player.
+        assertEquals(listOf("VIP #1", "VIP #3", "VIP #4"), s.map { it.label })
         val hls1 = s[0].kind as StreamKind.Hls
         assertTrue(hls1.url.startsWith("https://") && hls1.url.endsWith(".m3u8"))
         assertNull(hls1.subtitleUrl)
-        val hls2 = s[1].kind as StreamKind.Hls
-        assertTrue(hls2.subtitleUrl!!.endsWith(".vtt"))
+        assertTrue((s[1].kind as StreamKind.Embed).url.startsWith("https://"))
         assertTrue((s[2].kind as StreamKind.Embed).url.startsWith("https://"))
-        assertTrue((s[3].kind as StreamKind.Embed).url.startsWith("https://"))
     }
 
     @Test fun singleFilmServersIncludeEmbedFallback() {

@@ -36,4 +36,13 @@ class PlayTargetTest {
         assertNull(playTargetFor(detail(), null, 0))
         assertNull(playTargetFor(detail(Track("Vietsub", 1, emptyList())), null, 0))
     }
+
+    @Test fun singleEpisodeFilmSaysWatchFilm() {
+        val full = listOf(Episode("Full", "tap-full-sv-0"))
+        assertEquals(PlayTarget("▶  Xem phim", 0, "tap-full-sv-0"), playTargetFor(detail(Track("Vietsub", 0, full)), null, 0))
+        assertEquals(
+            PlayTarget("▶  Xem tiếp", 0, "tap-full-sv-0"),
+            playTargetFor(detail(Track("Vietsub", 0, full)), hist("tap-full-sv-0", 0), 0),
+        )
+    }
 }
