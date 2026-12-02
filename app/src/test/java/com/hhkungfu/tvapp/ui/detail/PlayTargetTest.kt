@@ -45,4 +45,14 @@ class PlayTargetTest {
             playTargetFor(detail(Track("Vietsub", 0, full)), hist("tap-full-sv-0", 0), 0),
         )
     }
+
+    @Test fun resumeLabelShowsTheMinute() {
+        val h = hist("tap-2", 1).copy(positionMs = 754_000)
+        assertEquals("▶  Xem tiếp Tập 2 · 12:34", playTargetFor(detail(Track("Vietsub", 1, eps)), h, 0)!!.label)
+    }
+
+    @Test fun shortPositionsAreNotShown() {
+        val h = hist("tap-2", 1).copy(positionMs = 20_000)
+        assertEquals("▶  Xem tiếp Tập 2", playTargetFor(detail(Track("Vietsub", 1, eps)), h, 0)!!.label)
+    }
 }

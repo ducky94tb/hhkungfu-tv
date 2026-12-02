@@ -13,6 +13,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.JavaScriptReplyProxy
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +55,40 @@ class EmbedController {
     }
 
     internal var reloadRequest: ((WebView) -> Unit)? = null
+
+    /** Position reports from the video inside the embed (see [PlaybackBridge]); null if unsupported. */
+    var onReport: ((PlaybackReport) -> Unit)? = null
+
+    /** Called once when a requested resume seek has been sent to the player. */
+    var onResumeSent: ((Long) -> Unit)? = null
+
+    private var replyProxy: JavaScriptReplyProxy? = null
+    private var pendingSeekMs = 0L
+
+    /** Seeks the embed's video to [positionMs] as soon as it reports in (it may still be loading). */
+    fun resumeAt(positionMs: Long) {
+        pendingSeekMs = positionMs
+        sendPendingSeek()
+    }
+
+    internal fun onBridgeMessage(message: String, proxy: JavaScriptReplyProxy) {
+        replyProxy = proxy
+        val r = PlaybackBridge.parse(message) ?: return
+        if (r.durationMs > 120_000) sendPendingSeek()
+        onReport?.invoke(r)
+    }
+
+    internal fun resetBridge() {
+        replyProxy = null
+    }
+
+    private fun sendPendingSeek() {
+        val proxy = replyProxy ?: return
+        val ms = pendingSeekMs.takeIf { it > 0 } ?: return
+        pendingSeekMs = 0
+        runCatching { proxy.postMessage(PlaybackBridge.seekCommand(ms)) }
+        onResumeSent?.invoke(ms)
+    }
 
     /**
      * OK on the remote. The first press taps the player to start it; JW Player on a touch device
@@ -168,6 +205,17 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
                         if (newProgress >= 100) controller.pageReady = true
                     }
                 }
+                // Resume support: a small script inside the player iframe reports the position and accepts seeks.
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) &&
+                    WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                ) {
+                    runCatching {
+                        WebViewCompat.addWebMessageListener(this, PlaybackBridge.JS_OBJECT, PlaybackBridge.ORIGINS) { _, message, _, _, proxy ->
+                            message.data?.let { controller.onBridgeMessage(it, proxy) }
+                        }
+                        WebViewCompat.addDocumentStartJavaScript(this, PlaybackBridge.SCRIPT, PlaybackBridge.ORIGINS)
+                    }
+                }
                 controller.webView = this
             }
         },
@@ -175,6 +223,7 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
             val wanted = embedUrl
             controller.reloadRequest = { v ->
                 v.tag = wanted
+                controller.resetBridge()
                 controller.started = false
                 controller.pageReady = false
                 controller.blocked = 0
@@ -182,6 +231,7 @@ fun EmbedWebView(embedUrl: String?, controller: EmbedController, modifier: Modif
             }
             if (view.tag != wanted) {
                 view.tag = wanted
+                controller.resetBridge()
                 controller.pageHost = wanted?.let { android.net.Uri.parse(it).host.orEmpty() }.orEmpty()
                 controller.blocked = 0
                 controller.started = false

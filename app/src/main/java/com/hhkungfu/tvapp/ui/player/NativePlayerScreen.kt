@@ -266,6 +266,7 @@ fun NativePlayerScreen(sourceId: String, slug: String, sv: Int, ep: String, onEx
     ) {
         if (embedUrl != null) {
             EmbedWebView(embedUrl, embed, Modifier.fillMaxSize())
+            EmbedResume(embed, key = embedUrl, resumeMs = vm.startPositionMs, save = vm::savePosition, modifier = Modifier.align(Alignment.TopStart))
         } else {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),

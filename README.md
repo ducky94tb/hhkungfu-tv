@@ -21,6 +21,8 @@ Motchill ([motchill.win](https://motchill.win)) bằng remote.
   | **↑ / ↓** (hoặc Menu) | Mở thanh Tập trước / Tập sau / đổi server |
   | **⏮ / ⏭** | Tập trước / tập sau |
   | **Back** | Đóng thanh điều khiển, rồi thoát trình phát |
+- **Xem tiếp từ phút đã dừng** (Motchill): app nhớ vị trí đang xem, nút trên trang phim ghi "Xem tiếp Tập 5 · 12:34"
+  và trình phát tự tua tới đó. Chưa hỗ trợ HHKungfu: trình phát của nguồn này chặn mọi script chèn vào.
 - **Chế độ con trỏ** ("🖱 Chạm màn hình" trên thanh điều khiển): di chuyển con trỏ bằng mũi tên, OK để chạm —
   dùng cho các nút chỉ bấm được bằng cảm ứng trong trình phát nhúng (bỏ qua quảng cáo, đóng thông báo).
 - **Chặn quảng cáo** kiểu Adblock Plus trong trình phát nhúng ("🛡 Chặn QC: Bật/Tắt"): dùng bộ lọc

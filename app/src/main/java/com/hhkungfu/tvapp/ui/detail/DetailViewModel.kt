@@ -11,6 +11,8 @@ import com.hhkungfu.tvapp.data.source.VideoSource
 import com.hhkungfu.tvapp.data.HistoryEntry
 import com.hhkungfu.tvapp.data.HistoryStore
 import com.hhkungfu.tvapp.data.MovieDetail
+import com.hhkungfu.tvapp.data.resumePositionMs
+import com.hhkungfu.tvapp.ui.player.formatTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -61,7 +63,8 @@ fun playTargetFor(d: MovieDetail, lastWatched: HistoryEntry?, trackIndex: Int): 
         val track = d.tracks.firstOrNull { it.sv == lastWatched.sv } ?: d.tracks.firstOrNull()
         if (track != null && track.episodes.any { it.ep == lastWatched.ep }) {
             val label = if (track.episodes.size == 1) "▶  Xem tiếp" else "▶  Xem tiếp ${lastWatched.epLabel}"
-            return PlayTarget(label, track.sv, lastWatched.ep)
+            val at = resumePositionMs(lastWatched.positionMs).takeIf { it > 0 }?.let { " · ${formatTime(it)}" }.orEmpty()
+            return PlayTarget(label + at, track.sv, lastWatched.ep)
         }
     }
     val track = d.tracks.getOrNull(trackIndex) ?: d.tracks.firstOrNull() ?: return null

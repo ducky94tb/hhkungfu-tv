@@ -67,4 +67,11 @@ class HistoryCodecTest {
         assertEquals(listOf("tap-5", "tap-full", "tap-05"), list.map { it.ep })
         assertEquals(600_000L, list[0].positionMs)
     }
+
+    @Test fun savedPositionOnlyForTheSameEpisode() {
+        val e = entry("a", ep = "tap-3").copy(positionMs = 120_000)
+        assertEquals(120_000L, savedPositionFor(e, "tap-3"))
+        assertEquals(0L, savedPositionFor(e, "tap-4"))
+        assertEquals(0L, savedPositionFor(null, "tap-3"))
+    }
 }
